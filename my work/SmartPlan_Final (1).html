@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SmartPlan AI</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<!-- Firebase Disabled - Using Backend API Only -->
+<script>
+// No Firebase needed - Backend API handles everything!
+window.firebaseReady = true;
+console.log('✅ Backend API mode - No Firebase needed');
+</script>
+
+<style>
+:root {
+  --accent: #4F6EF7;
+  --accent2: #7c3aed;
+  --green: #22c55e;
+  --red: #ef4444;
+  --orange: #f97316;
+  --purple: #a855f7;
+  --bg: #f0f4ff;
+  --card: #ffffff;
+  --border: #f0f0f0;
+  --text: #1a1a2e;
+  --muted: #9ca3af;
+  --nav-h: 56px;
+  --tab-h: 52px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+/* ======= LOADING ======= */
+#loading-screen {
+  position: fixed; inset: 0; background: #fff; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; z-index: 999;
+}
+.loader-logo { font-size: 36px; font-weight: 800; color: var(--accent); margin-bottom: 8px; }
+.loader-logo span { color: #ff6b6b; }
+.loader-sub { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+.loader-spinner {
+  width: 36px; height: 36px; border: 3px solid #eef2ff;
+  border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ======= FIREBASE SETUP OVERLAY - DISABLED ======= */
+#fb-setup {
+  display: none !important; position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+  align-items: center; justify-content: center; z-index: 998; padding: 1rem;
+}
+#fb-setup.show { display: none !important; }
+.fb-setup-box {
+  background: #fff; border-radius: 20px; padding: 2rem; width: 100%; max-width: 480px;
+  max-height: 90vh; overflow-y: auto;
+}
+.fb-setup-box h2 { font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+.fb-setup-box p { font-size: 13px; color: #555; line-height: 1.6; margin-bottom: 14px; }
+.step-item { display: flex; gap: 10px; margin-bottom: 10px; align-items: flex-start; }
+.step-num { width: 24px; height: 24px; background: var(--accent); color: #fff; border-radius: 50%; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 1px; }
+.step-text { font-size: 13px; color: #444; line-height: 1.5; }
+.step-text b { color: var(--accent); }
+.fb-input { width: 100%; padding: 9px 12px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 13px; margin-bottom: 8px; color: var(--text); }
+.fb-save-btn { width: 100%; padding: 12px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; }
+
+/* ======= AUTH ======= */
+#auth-screen {
+  display: none; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 1rem;
+}
+#auth-screen.show { display: flex; }
+.auth-box {
+  background: #fff; border-radius: 20px; padding: 2rem 1.75rem;
+  width: 100%; max-width: 400px; box-shadow: 0 8px 40px rgba(79,110,247,0.12);
+}
+.auth-logo { font-size: 28px; font-weight: 800; color: var(--accent); text-align: center; margin-bottom: 4px; }
+.auth-logo span { color: #ff6b6b; }
+.auth-tagline { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 1.5rem; }
+.tab-row { display: flex; background: #f0f4ff; border-radius: 12px; padding: 4px; margin-bottom: 1.25rem; }
+.tab-btn { flex: 1; padding: 9px; border: none; background: transparent; border-radius: 9px; font-size: 14px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.tab-btn.active { background: var(--accent); color: #fff; }
+.fg { margin-bottom: 14px; }
+.fg label { display: block; font-size: 11px; font-weight: 700; color: #666; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.fg input { width: 100%; padding: 11px 14px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 14px; color: var(--text); background: #fafafa; }
+.fg input:focus { outline: none; border-color: var(--accent); background: #fff; }
+.color-row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.c-dot { width: 30px; height: 30px; border-radius: 50%; cursor: pointer; border: 3px solid transparent; transition: all 0.2s; }
+.c-dot.sel { border-color: #1a1a2e; transform: scale(1.15); }
+.big-btn { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 6px; }
+.err-msg { color: var(--red); font-size: 13px; text-align: center; margin-top: 8px; display: none; }
+
+/* ======= MAIN APP ======= */
+#app-screen { display: none; min-height: 100vh; padding-bottom: 70px; }
+#app-screen.show { display: block; }
+
+/* Top bar */
+.topbar {
+  background: #fff; padding: 0 1rem; height: var(--nav-h);
+  display: flex; align-items: center; gap: 10px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  position: sticky; top: 0; z-index: 100;
+}
+.topbar-logo { font-size: 17px; font-weight: 800; color: var(--accent); flex: 1; }
+.topbar-greet { font-size: 12px; color: var(--muted); display: none; }
+@media(min-width:500px){ .topbar-greet { display: block; } }
+.av { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: #fff; flex-shrink: 0; }
+.logout-btn { padding: 6px 12px; background: #f0f4ff; border: none; border-radius: 8px; color: var(--accent); font-size: 12px; cursor: pointer; font-weight: 600; white-space: nowrap; }
+
+/* Bottom Nav (Mobile) */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: #fff; border-top: 1px solid var(--border);
+  display: flex; z-index: 100; height: 60px;
+  box-shadow: 0 -4px 20px rgba(0,0,0,0.06);
+}
+.bn-item {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 2px; cursor: pointer;
+  color: var(--muted); font-size: 10px; font-weight: 600;
+  border: none; background: transparent; padding: 4px 2px;
+  transition: color 0.2s;
+}
+.bn-item.active { color: var(--accent); }
+.bn-icon { font-size: 20px; line-height: 1; }
+
+/* Desktop side nav (hidden on mobile) */
+.side-nav {
+  display: none; position: fixed; left: 0; top: var(--nav-h);
+  bottom: 0; width: 200px; background: #fff;
+  border-right: 1px solid var(--border); padding: 1rem 0;
+  overflow-y: auto; z-index: 50;
+}
+.sn-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 11px 20px; cursor: pointer; color: #666;
+  font-size: 14px; font-weight: 500; transition: all 0.2s;
+  border-left: 3px solid transparent;
+}
+.sn-item:hover { background: #f8f9ff; color: var(--accent); }
+.sn-item.active { color: var(--accent); background: #f0f4ff; border-left-color: var(--accent); font-weight: 700; }
+.sn-icon { font-size: 18px; }
+
+@media(min-width:768px){
+  .bottom-nav { display: none; }
+  .side-nav { display: block; }
+  #app-screen { padding-bottom: 0; padding-left: 200px; }
+}
+
+/* Content */
+.content { padding: 1rem; max-width: 900px; margin: 0 auto; }
+@media(min-width:768px){ .content { padding: 1.5rem; } }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+/* Cards */
+.card { background: var(--card); border-radius: 16px; padding: 1.1rem; margin-bottom: 14px; box-shadow: 0 2px 12px rgba(0,0,0,0.05); }
+.card-hd { font-size: 14px; font-weight: 700; color: var(--text); margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
+.sec-title { font-size: 18px; font-weight: 800; color: var(--text); margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+
+/* Stats */
+.stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin-bottom: 14px; }
+.stat-card { background: #fff; border-radius: 14px; padding: 14px 8px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+.stat-num { font-size: 24px; font-weight: 800; color: var(--accent); }
+.stat-lbl { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; margin-top: 2px; }
+
+/* Input row */
+.irow { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.irow input, .irow select {
+  flex: 1; min-width: 120px; padding: 9px 12px;
+  border: 1.5px solid #e2e8f0; border-radius: 10px;
+  font-size: 13px; color: var(--text); background: #fafafa;
+}
+.irow input:focus, .irow select:focus { outline: none; border-color: var(--accent); }
+.add-btn { padding: 9px 18px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+/* Tasks */
+.task-list { display: flex; flex-direction: column; gap: 8px; }
+.task-item { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; background: #fafafa; border-radius: 12px; border: 1px solid var(--border); }
+.tchk { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d1d5db; cursor: pointer; flex-shrink: 0; display: flex; align-items: center; justify-content: center; margin-top: 1px; transition: all 0.2s; }
+.tchk.done { background: var(--green); border-color: var(--green); }
+.tchk.done::after { content: '✓'; font-size: 11px; color: #fff; font-weight: 700; }
+.tchk.late { border-color: var(--red); }
+.tbody { flex: 1; min-width: 0; }
+.tname { font-size: 14px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tname.done-t { text-decoration: line-through; color: var(--muted); }
+.tmeta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.tmeta.late-t { color: var(--red); }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 20px; font-size: 10px; font-weight: 700; margin-right: 4px; }
+.tw { background: #eef2ff; color: var(--accent); }
+.tp { background: #fff7ed; color: var(--orange); }
+.th { background: #f0fdf4; color: var(--green); }
+.ts { background: #fdf4ff; color: var(--purple); }
+.delbtn { background: none; border: none; color: #d1d5db; cursor: pointer; font-size: 15px; padding: 2px 5px; flex-shrink: 0; }
+.delbtn:hover { color: var(--red); }
+.ph { border-left: 3px solid var(--red); }
+.pm { border-left: 3px solid var(--orange); }
+.pl { border-left: 3px solid var(--green); }
+
+/* Moti banner */
+.moti { background: linear-gradient(135deg,#667eea,#764ba2); color:#fff; border-radius:16px; padding:1.1rem 1.25rem; margin-bottom:14px; display:none; }
+.moti h3 { font-size:13px; font-weight:700; opacity:0.8; margin-bottom:5px; }
+.moti p { font-size:14px; font-style:italic; line-height:1.5; }
+
+/* Schedule */
+.wk-grid { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; margin-bottom:14px; }
+.wk-cell { background:#fafafa; border-radius:10px; padding:7px 3px; text-align:center; cursor:pointer; border:1.5px solid transparent; }
+.wk-cell.today { background:var(--accent); color:#fff; }
+.wk-cell.has-t::after { content:''; display:block; width:4px; height:4px; background:var(--red); border-radius:50%; margin:3px auto 0; }
+.wk-cell.today.has-t::after { background:#fff; }
+.wd-name { font-size:9px; color:var(--muted); font-weight:700; }
+.wk-cell.today .wd-name { color:rgba(255,255,255,0.8); }
+.wd-num { font-size:15px; font-weight:700; }
+.timeline { display:flex; flex-direction:column; gap:6px; }
+.ts-row { display:flex; gap:10px; align-items:flex-start; }
+.ts-lbl { font-size:10px; color:var(--muted); width:38px; padding-top:7px; font-weight:600; flex-shrink:0; }
+.ts-tasks { flex:1; }
+.ts-chip { background:#eef2ff; color:var(--accent); padding:5px 10px; border-radius:9px; font-size:12px; font-weight:500; margin-bottom:4px; display:flex; justify-content:space-between; }
+
+/* Groups */
+.grp-card { background:#fafafa; border:1px solid var(--border); border-radius:14px; padding:1rem; margin-bottom:10px; }
+.grp-name { font-size:15px; font-weight:700; color:var(--text); margin-bottom:8px; }
+.memb-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+.memb-chip { background:#eef2ff; color:var(--accent); padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; }
+.smrow { display:flex; gap:6px; margin-bottom:8px; }
+.smrow input { flex:1; padding:7px 10px; border:1px solid #e2e8f0; border-radius:8px; font-size:13px; background:#fff; color:var(--text); }
+.smbtn { padding:7px 12px; background:var(--accent); color:#fff; border:none; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; white-space:nowrap; }
+.smbtn-red { padding:7px 12px; background:transparent; color:var(--red); border:1px solid var(--red); border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; }
+.grp-tlist { border-top:1px solid #e5e7eb; padding-top:8px; margin-top:6px; }
+.grp-ti { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid #f5f5f5; font-size:13px; color:#4b5563; }
+
+/* Notifs */
+.notif-list { display:flex; flex-direction:column; gap:8px; }
+.notif-i { display:flex; gap:10px; align-items:flex-start; padding:11px 12px; background:#fafafa; border-radius:12px; border:1px solid var(--border); }
+.ni-icon { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; flex-shrink:0; }
+.ni-icon.moti { background:#f3e8ff; }
+.ni-icon.group { background:#fef3c7; }
+.ni-icon.done { background:#dcfce7; }
+.ni-body { flex:1; }
+.ni-title { font-size:13px; font-weight:700; color:var(--text); }
+.ni-desc { font-size:12px; color:var(--muted); margin-top:2px; }
+.ni-time { font-size:11px; color:#ccc; white-space:nowrap; }
+.clear-btn { padding:7px 14px; background:#fff; border:1.5px solid #e2e8f0; border-radius:10px; font-size:12px; color:#888; cursor:pointer; }
+
+/* AI */
+.ai-wrap { border-radius:16px; overflow:hidden; box-shadow:0 4px 20px rgba(0,0,0,0.08); margin-bottom:14px; display:flex; flex-direction:column; }
+.ai-hd { background:linear-gradient(135deg,var(--accent),var(--accent2)); padding:1rem; color:#fff; }
+.ai-hd-top { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.ai-av { width:38px; height:38px; background:rgba(255,255,255,0.2); border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+.ai-chips { display:flex; gap:5px; flex-wrap:wrap; }
+.ai-chip { background:rgba(255,255,255,0.18); color:#fff; padding:4px 10px; border-radius:20px; font-size:11px; cursor:pointer; border:1px solid rgba(255,255,255,0.3); white-space:nowrap; }
+.ai-msgs { height:320px; overflow-y:auto; padding:1rem; background:#fff; display:flex; flex-direction:column; gap:10px; }
+@media(min-width:768px){ .ai-msgs { height:400px; } }
+.msg { display:flex; gap:8px; align-items:flex-end; }
+.msg.um { flex-direction:row-reverse; }
+.mbubble { max-width:80%; padding:9px 13px; border-radius:18px; font-size:14px; line-height:1.6; }
+.msg.am .mbubble { background:#f0f4ff; color:var(--text); border-bottom-left-radius:4px; }
+.msg.um .mbubble { background:var(--accent); color:#fff; border-bottom-right-radius:4px; }
+.mi { width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; flex-shrink:0; }
+.msg.am .mi { background:linear-gradient(135deg,var(--accent),var(--accent2)); }
+.msg.um .mi { background:#e5e7eb; color:#555; font-weight:700; }
+.typing-d { display:none; gap:4px; background:#f0f4ff; padding:10px 14px; border-radius:18px; border-bottom-left-radius:4px; align-items:center; }
+.typing-d.show { display:flex; }
+.typing-d span { width:6px; height:6px; background:var(--accent); border-radius:50%; animation:bounce 1.2s infinite; }
+.typing-d span:nth-child(2) { animation-delay:0.2s; }
+.typing-d span:nth-child(3) { animation-delay:0.4s; }
+@keyframes bounce { 0%,80%,100%{ transform:translateY(0); } 40%{ transform:translateY(-5px); } }
+.ai-inp-row { display:flex; gap:8px; padding:10px; background:#fff; border-top:1px solid var(--border); }
+.ai-inp { flex:1; padding:9px 13px; border:1.5px solid #e2e8f0; border-radius:24px; font-size:14px; color:var(--text); background:#fafafa; outline:none; }
+.ai-inp:focus { border-color:var(--accent); }
+.ai-snd { width:40px; height:40px; background:var(--accent); color:#fff; border:none; border-radius:50%; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.ai-snd:disabled { background:#ccc; cursor:not-allowed; }
+.apik-box { background:#fff9f0; border:1.5px solid #fed7aa; border-radius:14px; padding:1.1rem; margin-bottom:14px; }
+.apik-box h3 { font-size:14px; font-weight:700; color:#c2410c; margin-bottom:6px; }
+.apik-box p { font-size:12px; color:#78350f; margin-bottom:10px; line-height:1.5; }
+.apik-row { display:flex; gap:8px; }
+.apik-row input { flex:1; padding:9px 12px; border:1.5px solid #fed7aa; border-radius:10px; font-size:13px; background:#fff; color:var(--text); }
+.apik-row button { padding:9px 14px; background:var(--orange); color:#fff; border:none; border-radius:10px; font-size:13px; font-weight:700; cursor:pointer; white-space:nowrap; }
+
+/* DATA */
+.data-stats { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-bottom:14px; }
+@media(min-width:500px){ .data-stats { grid-template-columns:repeat(4,1fr); } }
+.ds-card { background:#fff; border-radius:14px; padding:14px 8px; text-align:center; box-shadow:0 2px 10px rgba(0,0,0,0.05); }
+.ds-num { font-size:22px; font-weight:800; }
+.ds-lbl { font-size:10px; color:var(--muted); font-weight:600; text-transform:uppercase; margin-top:2px; }
+.chart-box { position:relative; height:200px; }
+@media(min-width:500px){ .chart-box { height:240px; } }
+.streak-box { background:linear-gradient(135deg,var(--accent),var(--accent2)); border-radius:16px; padding:1.1rem 1.25rem; margin-bottom:14px; color:#fff; display:flex; align-items:center; gap:14px; }
+.streak-n { font-size:44px; font-weight:800; line-height:1; }
+.filter-row { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:14px; }
+.fbtn { padding:6px 14px; border-radius:20px; font-size:12px; font-weight:700; cursor:pointer; border:1.5px solid #e2e8f0; background:#fff; color:#888; transition:all 0.2s; }
+.fbtn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.prog-item { margin-bottom:12px; }
+.prog-lbl { display:flex; justify-content:space-between; font-size:13px; margin-bottom:4px; }
+.prog-wrap { background:#f0f4ff; border-radius:99px; height:8px; overflow:hidden; }
+.prog-fill { height:100%; border-radius:99px; transition:width 0.6s ease; }
+.rec-table { width:100%; border-collapse:collapse; font-size:12px; }
+.rec-table th { text-align:left; padding:7px 8px; font-size:10px; font-weight:700; color:var(--muted); text-transform:uppercase; border-bottom:1px solid var(--border); }
+.rec-table td { padding:9px 8px; border-bottom:1px solid #f5f5f5; color:#4b5563; }
+.spill { display:inline-block; padding:2px 8px; border-radius:20px; font-size:10px; font-weight:700; }
+.spill-d { background:#dcfce7; color:#16a34a; }
+.spill-p { background:#fef9c3; color:#ca8a04; }
+.spill-l { background:#fee2e2; color:#dc2626; }
+.charts-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:14px; }
+
+/* Settings */
+.slbl { font-size:11px; font-weight:700; color:#888; text-transform:uppercase; letter-spacing:0.8px; margin-bottom:8px; }
+.qpref { display:flex; flex-direction:column; gap:8px; }
+.qpref label { display:flex; align-items:center; gap:10px; font-size:13px; color:#4b5563; cursor:pointer; }
+.qpref input[type="radio"] { accent-color:var(--accent); width:15px; height:15px; }
+.sav-btn { padding:11px 28px; background:var(--accent); color:#fff; border:none; border-radius:12px; font-size:14px; font-weight:700; cursor:pointer; }
+.pav-big { width:68px; height:68px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:24px; font-weight:800; color:#fff; margin-bottom:12px; }
+
+/* Toast */
+#toast { position:fixed; bottom:80px; right:16px; background:#1a1a2e; color:#fff; padding:11px 18px; border-radius:12px; font-size:13px; font-weight:600; transform:translateY(80px); opacity:0; transition:all 0.35s; z-index:9999; max-width:300px; }
+#toast.show { transform:translateY(0); opacity:1; }
+@media(min-width:768px){ #toast { bottom:24px; right:24px; } }
+
+/* Sync indicator */
+.sync-dot { width:8px; height:8px; background:#22c55e; border-radius:50%; display:inline-block; margin-left:6px; }
+.sync-dot.syncing { background:#f97316; animation:pulse 1s infinite; }
+@keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.3; } }
+
+/* Responsive tweaks */
+@media(max-width:400px){
+  .charts-2 { grid-template-columns:1fr; }
+  .auth-box { padding:1.5rem 1.25rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loader-logo">Smart<span>Plan</span> ✨</div>
+  <div class="loader-sub">Loading your data...</div>
+  <div class="loader-spinner"></div>
+</div>
+
+<!-- FIREBASE SETUP OVERLAY -->
+<div id="fb-setup">
+  <div class="fb-setup-box">
+    <h2>🔥 Firebase Setup — Ek Baar!</h2>
+    <p>Phone, computer, tablet — sab pe same data chahiye? Bas <b>Firebase</b> connect karo (Free hai!)</p>
+    <div class="step-item"><div class="step-num">1</div><div class="step-text">Jao <b>console.firebase.google.com</b> → Google se login karo</div></div>
+    <div class="step-item"><div class="step-num">2</div><div class="step-text"><b>"Add Project"</b> → naam daalo → Continue → Create Project</div></div>
+    <div class="step-item"><div class="step-num">3</div><div class="step-text"><b>"Web App" icon (</> )</b> click karo → App register karo → Config copy karo</div></div>
+    <div class="step-item"><div class="step-num">4</div><div class="step-text"><b>Authentication</b> → Sign-in method → <b>Email/Password Enable</b> karo</div></div>
+    <div class="step-item"><div class="step-num">5</div><div class="step-text"><b>Realtime Database</b> → Create → Start in <b>test mode</b> → Enable</div></div>
+    <div class="step-item"><div class="step-num">6</div><div class="step-text">Niche apna <b>Firebase Config</b> paste karo:</div></div>
+    <textarea class="fb-input" id="fb-config-input" rows="8" placeholder='{
+  "apiKey": "AIza...",
+  "authDomain": "myapp.firebaseapp.com",
+  "databaseURL": "https://myapp-default-rtdb.firebaseio.com",
+  "projectId": "myapp",
+  "storageBucket": "myapp.appspot.com",
+  "messagingSenderId": "123456",
+  "appId": "1:123:web:abc"
+}'></textarea>
+    <button class="fb-save-btn" onclick="saveFBConfig()">Save & Connect Firebase 🔥</button>
+    <p style="text-align:center;margin-top:10px;font-size:12px;color:#888;">Ya <a href="#" onclick="skipFirebase()" style="color:var(--accent);">offline mode mein continue karo</a> (sirf is device par data rahega)</p>
+  </div>
+</div>
+
+<!-- AUTH -->
+<div id="auth-screen">
+  <div class="auth-box">
+    <div class="auth-logo">Smart<span>Plan</span> ✨</div>
+    <div class="auth-tagline">Phone • Tablet • Computer — Sab pe kaam kare</div>
+    <div class="tab-row">
+      <button class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
+      <button class="tab-btn" onclick="switchAuthTab('register')">Register</button>
+    </div>
+    <div id="login-form">
+      <div class="fg"><label>Email</label><input type="email" id="lu" placeholder="apna@email.com" /></div>
+      <div class="fg"><label>Password</label><input type="password" id="lp" placeholder="Password" /></div>
+      <button class="big-btn" onclick="doLogin()">Login →</button>
+      <p class="err-msg" id="lerr"></p>
+    </div>
+    <div id="reg-form" style="display:none;">
+      <div class="fg"><label>Full Name</label><input type="text" id="rn" placeholder="Arjun Sharma" /></div>
+      <div class="fg"><label>Email</label><input type="email" id="re" placeholder="apna@email.com" /></div>
+      <div class="fg"><label>Password</label><input type="password" id="rp" placeholder="Min 6 characters" /></div>
+      <div class="fg">
+        <label>Avatar Color</label>
+        <div class="color-row" id="color-row">
+          <div class="c-dot sel" data-c="#4F6EF7" style="background:#4F6EF7;" onclick="pickC(this,'#4F6EF7')"></div>
+          <div class="c-dot" data-c="#ef4444" style="background:#ef4444;" onclick="pickC(this,'#ef4444')"></div>
+          <div class="c-dot" data-c="#22c55e" style="background:#22c55e;" onclick="pickC(this,'#22c55e')"></div>
+          <div class="c-dot" data-c="#f97316" style="background:#f97316;" onclick="pickC(this,'#f97316')"></div>
+          <div class="c-dot" data-c="#a855f7" style="background:#a855f7;" onclick="pickC(this,'#a855f7')"></div>
+          <div class="c-dot" data-c="#ec4899" style="background:#ec4899;" onclick="pickC(this,'#ec4899')"></div>
+          <div class="c-dot" data-c="#14b8a6" style="background:#14b8a6;" onclick="pickC(this,'#14b8a6')"></div>
+        </div>
+      </div>
+      <button class="big-btn" onclick="doRegister()">Create Account →</button>
+      <p class="err-msg" id="rerr"></p>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app-screen">
+  <div class="topbar">
+    <div class="topbar-logo">SmartPlan ✨ <span class="sync-dot" id="sync-dot"></span></div>
+    <div class="topbar-greet" id="greet-txt"></div>
+    <div class="av" id="top-av"></div>
+    <button class="logout-btn" onclick="doLogout()">Logout</button>
+  </div>
+
+  <!-- Desktop Side Nav -->
+  <nav class="side-nav">
+    <div class="sn-item active" onclick="goPanel('dashboard',this)"><span class="sn-icon">🏠</span> Dashboard</div>
+    <div class="sn-item" onclick="goPanel('tasks',this)"><span class="sn-icon">✅</span> My Tasks</div>
+    <div class="sn-item" onclick="goPanel('schedule',this)"><span class="sn-icon">📅</span> Schedule</div>
+    <div class="sn-item" onclick="goPanel('groups',this)"><span class="sn-icon">👥</span> Group Work</div>
+    <div class="sn-item" onclick="goPanel('ai',this)"><span class="sn-icon">🤖</span> AI Assistant</div>
+    <div class="sn-item" onclick="goPanel('data',this)"><span class="sn-icon">📊</span> My Data</div>
+    <div class="sn-item" onclick="goPanel('notifications',this)"><span class="sn-icon">🔔</span> Alerts <span id="nb-desk" style="background:var(--red);color:#fff;border-radius:20px;padding:1px 7px;font-size:10px;margin-left:4px;display:none;"></span></div>
+    <div class="sn-item" onclick="goPanel('settings',this)"><span class="sn-icon">⚙️</span> Settings</div>
+  </nav>
+
+  <!-- Mobile Bottom Nav -->
+  <nav class="bottom-nav">
+    <button class="bn-item active" onclick="goPanel('dashboard',this)" data-panel="dashboard"><div class="bn-icon">🏠</div>Home</button>
+    <button class="bn-item" onclick="goPanel('tasks',this)" data-panel="tasks"><div class="bn-icon">✅</div>Tasks</button>
+    <button class="bn-item" onclick="goPanel('ai',this)" data-panel="ai"><div class="bn-icon">🤖</div>AI</button>
+    <button class="bn-item" onclick="goPanel('data',this)" data-panel="data"><div class="bn-icon">📊</div>Data</button>
+    <button class="bn-item" onclick="goPanel('settings',this)" data-panel="settings"><div class="bn-icon">⚙️</div>More</button>
+  </nav>
+
+  <div class="content">
+
+    <!-- DASHBOARD -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="moti" id="moti"><h3>⚡ Motivational Reminder</h3><p id="moti-q"></p></div>
+      <div class="sec-title" id="dash-ttl">Good Morning! 👋</div>
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-num" id="st-tot">0</div><div class="stat-lbl">Total</div></div>
+        <div class="stat-card"><div class="stat-num" id="st-dn" style="color:var(--green);">0</div><div class="stat-lbl">Done</div></div>
+        <div class="stat-card"><div class="stat-num" id="st-lt" style="color:var(--red);">0</div><div class="stat-lbl">Overdue</div></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">Today's Tasks</div>
+        <div id="today-list" class="task-list"><p style="color:var(--muted);font-size:13px;">Koi task nahi aaj ke liye.</p></div>
+      </div>
+    </div>
+
+    <!-- TASKS -->
+    <div class="panel" id="panel-tasks">
+      <div class="sec-title">✅ My Tasks</div>
+      <div class="card">
+        <div class="card-hd">New Task Add Karo</div>
+        <div class="irow">
+          <input type="text" id="ti-name" placeholder="Task naam..." />
+          <input type="date" id="ti-date" />
+          <input type="time" id="ti-time" />
+        </div>
+        <div class="irow">
+          <select id="ti-cat">
+            <option value="work">💼 Work</option>
+            <option value="personal">🏠 Personal</option>
+            <option value="health">💪 Health</option>
+            <option value="study">📚 Study</option>
+          </select>
+          <select id="ti-prio">
+            <option value="high">🔴 High</option>
+            <option value="medium">🟡 Medium</option>
+            <option value="low">🟢 Low</option>
+          </select>
+          <button class="add-btn" onclick="addTask()">+ Add</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd">All Tasks
+          <select id="fcat" onchange="renderTasks()" style="font-size:11px;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;color:#555;">
+            <option value="all">All</option><option value="work">Work</option><option value="personal">Personal</option><option value="health">Health</option><option value="study">Study</option>
+          </select>
+        </div>
+        <div id="all-tasks" class="task-list"></div>
+      </div>
+    </div>
+
+    <!-- SCHEDULE -->
+    <div class="panel" id="panel-schedule">
+      <div class="sec-title">📅 Schedule</div>
+      <div class="card">
+        <div class="card-hd">Is Hafte</div>
+        <div class="wk-grid" id="wk-grid"></div>
+        <div id="sel-day-ttl" style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:10px;"></div>
+        <div class="timeline" id="timeline"></div>
+      </div>
+    </div>
+
+    <!-- GROUPS -->
+    <div class="panel" id="panel-groups">
+      <div class="sec-title">👥 Group Work</div>
+      <div class="card">
+        <div class="card-hd">Naya Group Banao</div>
+        <div class="smrow">
+          <input type="text" id="grp-name-inp" placeholder="Group naam..." />
+          <button class="smbtn" onclick="createGroup()">+ Create</button>
+        </div>
+      </div>
+      <div id="grps-list"></div>
+    </div>
+
+    <!-- AI -->
+    <div class="panel" id="panel-ai">
+      <div class="sec-title">🤖 AI Assistant</div>
+      <div class="apik-box" id="apik-box">
+        <h3>🔑 API Key Setup Karo!</h3>
+        <p>Jao: <b>console.anthropic.com</b> → Sign Up → API Keys → Create → Copy → Yahan paste karo</p>
+        <div class="apik-row">
+          <input type="password" id="apik-inp" placeholder="sk-ant-api03-..." />
+          <button onclick="saveApiKey()">Save ✓</button>
+        </div>
+      </div>
+      <div class="ai-wrap">
+        <div class="ai-hd">
+          <div class="ai-hd-top">
+            <div class="ai-av">🤖</div>
+            <div><div style="font-size:15px;font-weight:700;">SmartPlan AI</div><div style="font-size:11px;opacity:0.8;">Powered by Claude • Hinglish mein baat karta hai!</div></div>
+          </div>
+          <div class="ai-chips" style="margin-top:10px;">
+            <div class="ai-chip" onclick="qAsk('Mujhe motivate karo!')">⚡ Motivate</div>
+            <div class="ai-chip" onclick="qAsk('Schedule optimize karo')">📅 Schedule</div>
+            <div class="ai-chip" onclick="qAsk('Productivity tips do')">🚀 Tips</div>
+            <div class="ai-chip" onclick="qAsk('Study tips batao')">📚 Study</div>
+          </div>
+        </div>
+        <div class="ai-msgs" id="ai-msgs">
+          <div class="msg am"><div class="mi">🤖</div><div class="mbubble">Namaste! Main SmartPlan AI hoon 🙏<br>Kuch bhi pooch — tasks, schedule, motivation!</div></div>
+        </div>
+        <div style="padding:4px 14px 0;background:#fff;"><div class="typing-d" id="typd"><span></span><span></span><span></span></div></div>
+        <div class="ai-inp-row">
+          <input class="ai-inp" id="ai-inp" type="text" placeholder="Kuch bhi pooch..." onkeydown="if(event.key==='Enter')sendAI()" />
+          <button class="ai-snd" id="ai-snd" onclick="sendAI()">➤</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- DATA -->
+    <div class="panel" id="panel-data">
+      <div class="sec-title">📊 Mera Data</div>
+      <div class="streak-box">
+        <div class="streak-n" id="streak-n">0🔥</div>
+        <div>
+          <div style="font-size:15px;font-weight:700;">Day Streak!</div>
+          <div style="font-size:12px;opacity:0.85;margin-top:3px;" id="streak-msg">Aaj se shuru karo!</div>
+        </div>
+      </div>
+      <div class="data-stats">
+        <div class="ds-card"><div class="ds-num" style="color:var(--accent);" id="dd-tot">0</div><div class="ds-lbl">Total</div></div>
+        <div class="ds-card"><div class="ds-num" style="color:var(--green);" id="dd-dn">0</div><div class="ds-lbl">Done</div></div>
+        <div class="ds-card"><div class="ds-num" style="color:var(--purple);" id="dd-rt">0%</div><div class="ds-lbl">Rate</div></div>
+        <div class="ds-card"><div class="ds-num" style="color:var(--red);" id="dd-lt">0</div><div class="ds-lbl">Overdue</div></div>
+      </div>
+      <div class="filter-row">
+        <button class="fbtn active" onclick="setDFilter(7,this)">7 Days</button>
+        <button class="fbtn" onclick="setDFilter(14,this)">14 Days</button>
+        <button class="fbtn" onclick="setDFilter(30,this)">30 Days</button>
+        <button class="fbtn" onclick="setDFilter(0,this)">All Time</button>
+      </div>
+      <div class="card">
+        <div class="card-hd">Daily Tasks (Bar Graph)</div>
+        <div class="chart-box"><canvas id="barC"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">Productivity Trend (Line Graph)</div>
+        <div class="chart-box"><canvas id="lineC"></canvas></div>
+      </div>
+      <div class="charts-2">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-hd" style="font-size:12px;">Category Split</div>
+          <div style="position:relative;height:160px;"><canvas id="dnutC"></canvas></div>
+        </div>
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-hd" style="font-size:12px;">Priority Split</div>
+          <div style="position:relative;height:160px;"><canvas id="prioC"></canvas></div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <div class="card-hd">Category Progress</div>
+        <div id="cat-prog"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd">Task Records
+          <button onclick="exportCSV()" style="padding:5px 12px;background:#f0f4ff;border:none;border-radius:8px;color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;">Export CSV</button>
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="rec-table">
+            <thead><tr><th>Date</th><th>Task</th><th>Cat</th><th>Priority</th><th>Status</th></tr></thead>
+            <tbody id="rec-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- NOTIFICATIONS -->
+    <div class="panel" id="panel-notifications">
+      <div class="sec-title" style="justify-content:space-between;">
+        🔔 Alerts <button class="clear-btn" onclick="clearNotifs()">Clear All</button>
+      </div>
+      <div id="notif-list" class="notif-list"></div>
+    </div>
+
+    <!-- SETTINGS -->
+    <div class="panel" id="panel-settings">
+      <div class="sec-title">⚙️ Settings</div>
+      <div class="card">
+        <div class="card-hd">Profile</div>
+        <div class="pav-big" id="set-av"></div>
+        <div class="fg"><label>Display Name</label><input type="text" id="set-name" style="max-width:280px;" /></div>
+        <div style="margin-bottom:14px;">
+          <div class="slbl">Avatar Color</div>
+          <div class="color-row" id="set-colors">
+            <div class="c-dot" data-c="#4F6EF7" style="background:#4F6EF7;" onclick="pickSC(this,'#4F6EF7')"></div>
+            <div class="c-dot" data-c="#ef4444" style="background:#ef4444;" onclick="pickSC(this,'#ef4444')"></div>
+            <div class="c-dot" data-c="#22c55e" style="background:#22c55e;" onclick="pickSC(this,'#22c55e')"></div>
+            <div class="c-dot" data-c="#f97316" style="background:#f97316;" onclick="pickSC(this,'#f97316')"></div>
+            <div class="c-dot" data-c="#a855f7" style="background:#a855f7;" onclick="pickSC(this,'#a855f7')"></div>
+            <div class="c-dot" data-c="#ec4899" style="background:#ec4899;" onclick="pickSC(this,'#ec4899')"></div>
+            <div class="c-dot" data-c="#14b8a6" style="background:#14b8a6;" onclick="pickSC(this,'#14b8a6')"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd">Motivational Quotes</div>
+        <div class="qpref">
+          <label><input type="radio" name="qmode" value="always" /> Jab tasks overdue hon</label>
+          <label><input type="radio" name="qmode" value="daily" checked /> Har din</label>
+          <label><input type="radio" name="qmode" value="never" /> Kabhi nahi</label>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-hd">Navigation Tabs (Mobile)</div>
+        <p style="font-size:13px;color:#888;margin-bottom:8px;">Mobile mein niche 5 tabs dikhte hain. Baaki sections side se:</p>
+        <div class="smrow" style="flex-wrap:wrap;">
+          <button class="smbtn" style="flex:none;" onclick="goPanel('schedule',document.querySelector('.bn-item'))">📅 Schedule</button>
+          <button class="smbtn" style="flex:none;background:#22c55e;" onclick="goPanel('groups',document.querySelector('.bn-item'))">👥 Groups</button>
+          <button class="smbtn" style="flex:none;background:var(--purple);" onclick="goPanel('notifications',document.querySelector('.bn-item'))">🔔 Alerts</button>
+        </div>
+      </div>
+      <button class="sav-btn" onclick="saveSettings()">Save Changes ✓</button>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ============ STATE ============
+const QUOTES = [
+  "The secret of getting ahead is getting started. — Mark Twain",
+  "It always seems impossible until it's done. — Nelson Mandela",
+  "Don't watch the clock; do what it does. Keep going.",
+  "Believe you can and you're halfway there.",
+  "Push yourself, because no one else is going to do it for you.",
+  "Great things never come from comfort zones.",
+  "Little by little, a little becomes a lot."
+];
+
+let currentUser = null;
+let userProfile = {};
+let myTasks = {};
+let myGroups = [];
+let myNotifs = [];
+let selectedColor = '#4F6EF7';
+let aiHistory = [];
+let dFilter = 7;
+let useFirebase = false;
+let useBackendAPI = true;  // ← Backend API mode enabled
+let fbUid = null;
+let barC, lineC, dnutC, prioC;
+
+// ============ OFFLINE STORAGE (fallback) ============
+function lsGet(k){ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } }
+function lsSet(k,v){ localStorage.setItem(k, JSON.stringify(v)); }
+
+// ============ INIT - BACKEND API MODE ONLY ============
+window.addEventListener('load', function() {
+  console.log('✅ Starting in Backend API mode (No Firebase)');
+  // Directly show auth screen - backend handles all data
+  document.getElementById('loading-screen').style.display = 'none';
+  document.getElementById('fb-setup').classList.remove('show');
+  document.getElementById('auth-screen').classList.add('show');
+  useBackendAPI = true;
+});
+
+function showAuthScreen() {
+  document.getElementById('auth-screen').classList.add('show');
+  document.getElementById('app-screen').classList.remove('show');
+}
+
+function setSyncDot(syncing) {
+  const dot = document.getElementById('sync-dot');
+  if (dot) dot.className = 'sync-dot' + (syncing ? ' syncing' : '');
+}
+
+// ============ AUTH ============
+function switchAuthTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(tab==='login'&&i===0)||(tab==='register'&&i===1)));
+  document.getElementById('login-form').style.display = tab==='login'?'block':'none';
+  document.getElementById('reg-form').style.display = tab==='register'?'block':'none';
+}
+
+function pickC(el, c) {
+  document.querySelectorAll('#color-row .c-dot').forEach(d=>d.classList.remove('sel'));
+  el.classList.add('sel'); selectedColor = c;
+}
+
+async function doRegister() {
+  const name = document.getElementById('rn').value.trim();
+  const email = document.getElementById('re').value.trim();
+  const pass = document.getElementById('rp').value.trim();
+  const err = document.getElementById('rerr');
+  if (!name||!email||!pass) { err.style.display='block'; err.textContent='Sab fields bharo!'; return; }
+  if (pass.length < 6) { err.style.display='block'; err.textContent='Password min 6 characters!'; return; }
+
+  if (useFirebase) {
+    try {
+      setSyncDot(true);
+      const cred = await window.fbCreateUser(window.fbAuth, email, pass);
+      const uid = cred.user.uid;
+      const profile = { name, email, color: selectedColor, quoteMode: 'daily', joinDate: new Date().toISOString().slice(0,10) };
+      await window.fbSet(window.fbRef(window.fbDb, 'users/'+uid+'/profile'), profile);
+      setSyncDot(false);
+      showToast('Account bana! Welcome '+name+' 🎉');
+      err.style.display='none';
+    } catch(e) {
+      setSyncDot(false);
+      err.style.display='block';
+      err.textContent = e.code === 'auth/email-already-in-use' ? 'Email pehle se registered hai!' : e.message;
+    }
+  } else {
+    // Offline mode
+    const users = lsGet('sp_users') || {};
+    if (users[email]) { err.style.display='block'; err.textContent='Email pehle se hai!'; return; }
+    users[email] = { name, pass, color: selectedColor, quoteMode: 'daily', joinDate: new Date().toISOString().slice(0,10) };
+    lsSet('sp_users', users);
+    lsSet('sp_tasks_'+email, {});
+    showToast('Account bana! 🎉'); switchAuthTab('login');
+  }
+}
+
+async function doLogin() {
+  const email = document.getElementById('lu').value.trim();
+  const pass = document.getElementById('lp').value.trim();
+  const err = document.getElementById('lerr');
+  if (!email||!pass) { err.style.display='block'; err.textContent='Email aur password daalo!'; return; }
+
+  if (useFirebase) {
+    try {
+      setSyncDot(true);
+      await window.fbSignIn(window.fbAuth, email, pass);
+      err.style.display='none';
+      setSyncDot(false);
+    } catch(e) {
+      setSyncDot(false);
+      err.style.display='block';
+      err.textContent = 'Wrong email ya password!';
+    }
+  } else {
+    const users = lsGet('sp_users') || {};
+    if (!users[email] || users[email].pass !== pass) { err.style.display='block'; err.textContent='Wrong email ya password!'; return; }
+    currentUser = email;
+    userProfile = users[email];
+    myTasks = lsGet('sp_tasks_'+email) || {};
+    myGroups = lsGet('sp_groups') || [];
+    myNotifs = lsGet('sp_notifs_'+email) || [];
+    launchApp();
+  }
+}
+
+async function doLogout() {
+  if (useFirebase) {
+    await window.fbSignOut(window.fbAuth);
+  } else {
+    currentUser = null;
+    document.getElementById('app-screen').classList.remove('show');
+    showAuthScreen();
+  }
+  showToast('Logged out!');
+}
+
+// ============ FIREBASE DATA LOADING ============
+function loadUserFromFB(user) {
+  fbUid = user.uid;
+  currentUser = user.email;
+  setSyncDot(true);
+
+  // Load profile
+  window.fbOnValue(window.fbRef(window.fbDb, 'users/'+fbUid+'/profile'), function(snap) {
+    userProfile = snap.val() || { name: user.email, color: '#4F6EF7', quoteMode: 'daily' };
+    setSyncDot(false);
+    launchApp();
+  });
+
+  // Live tasks sync
+  window.fbOnValue(window.fbRef(window.fbDb, 'users/'+fbUid+'/tasks'), function(snap) {
+    myTasks = snap.val() || {};
+    if (document.getElementById('panel-tasks').classList.contains('active')) renderTasks();
+    if (document.getElementById('panel-dashboard').classList.contains('active')) renderDash();
+    if (document.getElementById('panel-schedule').classList.contains('active')) renderWeek();
+    if (document.getElementById('panel-data').classList.contains('active')) renderData();
+  });
+
+  // Live groups sync
+  window.fbOnValue(window.fbRef(window.fbDb, 'groups'), function(snap) {
+    const all = snap.val() || {};
+    myGroups = Object.entries(all)
+      .map(([id, g]) => ({...g, fbId: id}))
+      .filter(g => g.members && g.members[fbUid]);
+    if (document.getElementById('panel-groups').classList.contains('active')) renderGroups();
+  });
+
+  // Live notifs sync
+  window.fbOnValue(window.fbRef(window.fbDb, 'users/'+fbUid+'/notifs'), function(snap) {
+    const raw = snap.val() || {};
+    myNotifs = Object.values(raw).sort((a,b) => (b.ts||0)-(a.ts||0));
+    renderNotifs();
+  });
+}
+
+function saveUserData() {
+  if (useFirebase && fbUid) {
+    setSyncDot(true);
+    window.fbSet(window.fbRef(window.fbDb, 'users/'+fbUid+'/tasks'), myTasks)
+      .then(()=>setSyncDot(false)).catch(()=>setSyncDot(false));
+  } else {
+    lsSet('sp_tasks_'+currentUser, myTasks);
+    lsSet('sp_groups', myGroups);
+    lsSet('sp_notifs_'+currentUser, myNotifs);
+  }
+}
+
+// ============ APP LAUNCH ============
+function launchApp() {
+  document.getElementById('auth-screen').classList.remove('show');
+  document.getElementById('app-screen').classList.add('show');
+  const init = (userProfile.name||'User').split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('top-av').textContent = init;
+  document.getElementById('top-av').style.background = userProfile.color||'#4F6EF7';
+  const hr = new Date().getHours();
+  const g = hr<12?'Good Morning':hr<17?'Good Afternoon':'Good Evening';
+  document.getElementById('greet-txt').textContent = g+', '+(userProfile.name||'').split(' ')[0];
+  document.getElementById('dash-ttl').textContent = g+', '+(userProfile.name||'').split(' ')[0]+'! 👋';
+  document.getElementById('set-name').value = userProfile.name||'';
+  document.getElementById('set-av').textContent = init;
+  document.getElementById('set-av').style.background = userProfile.color||'#4F6EF7';
+  highlightSC(userProfile.color||'#4F6EF7');
+  if (getApiKey()) document.getElementById('apik-box').style.display='none';
+  renderDash(); renderTasks(); renderWeek(); renderGroups(); renderNotifs();
+  checkOverdue();
+  document.getElementById('ti-date').valueAsDate = new Date();
+}
+
+// ============ DASHBOARD ============
+function renderDash() {
+  const tArr = Object.values(myTasks);
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('st-tot').textContent = tArr.length;
+  document.getElementById('st-dn').textContent = tArr.filter(t=>t.done).length;
+  document.getElementById('st-lt').textContent = tArr.filter(t=>!t.done&&t.date&&t.date<today).length;
+  const todayT = tArr.filter(t=>t.date===today);
+  const el = document.getElementById('today-list');
+  el.innerHTML = todayT.length ? todayT.map(tHTML).join('') : '<p style="color:var(--muted);font-size:13px;">Aaj koi task nahi.</p>';
+}
+
+// ============ TASKS ============
+function addTask() {
+  const n = document.getElementById('ti-name').value.trim();
+  if (!n) { showToast('Task naam daalo!'); return; }
+  const id = 't'+Date.now();
+  const t = {
+    id, name: n,
+    date: document.getElementById('ti-date').value,
+    time: document.getElementById('ti-time').value,
+    cat: document.getElementById('ti-cat').value,
+    prio: document.getElementById('ti-prio').value,
+    done: false,
+    createdAt: new Date().toISOString().slice(0,10),
+    completedAt: null
+  };
+  myTasks[id] = t;
+  document.getElementById('ti-name').value = '';
+  saveUserData();
+  if (!useFirebase) { renderTasks(); renderDash(); renderWeek(); }
+  showToast('Task add ho gaya! ✅');
+  addNotif('done','Task Added','"'+n+'" add hua','🆕');
+}
+
+function toggleTask(id) {
+  if (!myTasks[id]) return;
+  myTasks[id].done = !myTasks[id].done;
+  myTasks[id].completedAt = myTasks[id].done ? new Date().toISOString().slice(0,10) : null;
+  saveUserData();
+  if (myTasks[id].done) addNotif('done','Task Done!','"'+myTasks[id].name+'" complete! 🎉','✅');
+  if (!useFirebase) { renderTasks(); renderDash(); }
+}
+
+function deleteTask(id) {
+  if (useFirebase && fbUid) {
+    window.fbRemove(window.fbRef(window.fbDb, 'users/'+fbUid+'/tasks/'+id));
+  } else {
+    delete myTasks[id];
+    saveUserData(); renderTasks(); renderDash(); renderWeek();
+  }
+  showToast('Task delete ho gaya.');
+}
+
+function tHTML(t) {
+  const today = new Date().toISOString().slice(0,10);
+  const late = !t.done&&t.date&&t.date<today;
+  const tc = {work:'tw',personal:'tp',health:'th',study:'ts'}[t.cat]||'tw';
+  const pc = {high:'ph',medium:'pm',low:'pl'}[t.prio]||'';
+  return `<div class="task-item ${pc}">
+    <div class="tchk ${t.done?'done':late?'late':''}" onclick="toggleTask('${t.id}')"></div>
+    <div class="tbody">
+      <div class="tname ${t.done?'done-t':''}">${t.name}</div>
+      <div class="tmeta ${late?'late-t':''}"><span class="tag ${tc}">${t.cat}</span>${t.date?(late?'⚠️ Overdue: ':'📅 ')+t.date:''}${t.time?' ⏰ '+t.time:''}</div>
+    </div>
+    <button class="delbtn" onclick="deleteTask('${t.id}')">✕</button>
+  </div>`;
+}
+
+function renderTasks() {
+  const f = document.getElementById('fcat')?.value||'all';
+  let arr = Object.values(myTasks);
+  if (f!=='all') arr = arr.filter(t=>t.cat===f);
+  const el = document.getElementById('all-tasks'); if(!el) return;
+  el.innerHTML = arr.length ? arr.map(tHTML).join('') : '<p style="color:var(--muted);font-size:13px;">Koi task nahi.</p>';
+}
+
+// ============ OVERDUE ============
+function checkOverdue() {
+  const today = new Date().toISOString().slice(0,10);
+  const arr = Object.values(myTasks);
+  const ov = arr.filter(t=>!t.done&&t.date&&t.date<today);
+  const banner = document.getElementById('moti');
+  const qm = userProfile.quoteMode||'daily';
+  if ((qm==='always'&&ov.length>0)||qm==='daily') {
+    banner.style.display='block';
+    document.getElementById('moti-q').textContent = QUOTES[Math.floor(Math.random()*QUOTES.length)];
+  } else banner.style.display='none';
+  if (ov.length>0) addNotif('moti','Overdue Tasks!',ov.length+' tasks baaki hain 💪','⚡');
+}
+
+// ============ SCHEDULE ============
+function renderWeek() {
+  const days=['S','M','T','W','T','F','S'];
+  const today=new Date();
+  const start=new Date(today); start.setDate(today.getDate()-today.getDay());
+  const el=document.getElementById('wk-grid'); if(!el) return;
+  el.innerHTML='';
+  const tArr = Object.values(myTasks);
+  for(let i=0;i<7;i++){
+    const d=new Date(start); d.setDate(start.getDate()+i);
+    const ds=d.toISOString().slice(0,10);
+    const ht=tArr.some(t=>t.date===ds);
+    const it=d.toDateString()===today.toDateString();
+    const div=document.createElement('div');
+    div.className='wk-cell'+(it?' today':'')+(ht?' has-t':'');
+    div.innerHTML=`<div class="wd-name">${days[d.getDay()]}</div><div class="wd-num">${d.getDate()}</div>`;
+    div.onclick=()=>showDayT(ds,days[d.getDay()]+' '+d.getDate());
+    el.appendChild(div);
+  }
+  showDayT(today.toISOString().slice(0,10),'Today');
+}
+function showDayT(ds,label) {
+  document.getElementById('sel-day-ttl').textContent='📅 '+label;
+  const tArr = Object.values(myTasks);
+  const dt=tArr.filter(t=>t.date===ds);
+  const tl=document.getElementById('timeline'); tl.innerHTML='';
+  if(!dt.length){tl.innerHTML='<p style="color:var(--muted);font-size:13px;">Is din koi task nahi.</p>';return;}
+  const nt=dt.filter(t=>!t.time);
+  if(nt.length){const r=document.createElement('div');r.className='ts-row';r.innerHTML=`<div class="ts-lbl">Any</div><div class="ts-tasks">${nt.map(t=>`<div class="ts-chip"><span>${t.name}</span><span style="font-size:10px;">${t.cat}</span></div>`).join('')}</div>`;tl.appendChild(r);}
+  const wt=dt.filter(t=>t.time).sort((a,b)=>a.time.localeCompare(b.time));
+  [...new Set(wt.map(t=>t.time.slice(0,5)))].forEach(tm=>{
+    const s=wt.filter(t=>t.time.slice(0,5)===tm);
+    const r=document.createElement('div');r.className='ts-row';
+    r.innerHTML=`<div class="ts-lbl">${tm}</div><div class="ts-tasks">${s.map(t=>`<div class="ts-chip"><span>${t.name}</span><span style="font-size:10px;">${t.cat}</span></div>`).join('')}</div>`;
+    tl.appendChild(r);
+  });
+}
+
+// ============ GROUPS ============
+async function createGroup() {
+  const n=document.getElementById('grp-name-inp').value.trim();
+  if(!n){showToast('Group naam daalo!');return;}
+  if (useFirebase && fbUid) {
+    const g = { name: n, createdBy: fbUid, createdByName: userProfile.name, members: {[fbUid]: true}, tasks: {}, createdAt: new Date().toISOString() };
+    await window.fbPush(window.fbRef(window.fbDb, 'groups'), g);
+  } else {
+    myGroups.push({id:'g'+Date.now(),name:n,members:[currentUser],tasks:[],createdBy:currentUser});
+    saveUserData(); renderGroups();
+  }
+  document.getElementById('grp-name-inp').value='';
+  showToast('Group bana! 👥');
+}
+
+async function addMember(gid) {
+  const inp=document.getElementById('minp-'+gid);
+  const email=inp.value.trim(); if(!email) return;
+  if (useFirebase) {
+    await window.fbSet(window.fbRef(window.fbDb,'groups/'+gid+'/members/'+email.replace(/\./g,'_')),true);
+    showToast('Member add ho gaya!');
+  } else {
+    const g=myGroups.find(x=>x.id===gid);
+    if(!g){return;}
+    g.members.push(email); saveUserData(); renderGroups();
+    showToast(email+' add ho gaya!');
+  }
+  inp.value='';
+}
+
+async function addGTask(gid) {
+  const inp=document.getElementById('gtinp-'+gid);
+  const n=inp.value.trim(); if(!n) return;
+  if (useFirebase) {
+    const t={name:n,by:userProfile.name,byUid:fbUid,done:false,addedAt:new Date().toISOString()};
+    await window.fbPush(window.fbRef(window.fbDb,'groups/'+gid+'/tasks'),t);
+  } else {
+    const g=myGroups.find(x=>x.id===gid);
+    if(!g) return;
+    if(!g.tasks) g.tasks=[];
+    g.tasks.push({id:'gt'+Date.now(),name:n,by:currentUser,done:false});
+    saveUserData(); renderGroups();
+  }
+  addNotif('group','Group Task','"'+n+'" added','📋');
+  showToast('Group task add! Sab ko dikhega.');
+  inp.value='';
+}
+
+async function deleteGroup(gid) {
+  if (useFirebase) {
+    await window.fbRemove(window.fbRef(window.fbDb,'groups/'+gid));
+  } else {
+    myGroups=myGroups.filter(g=>g.id!==gid); saveUserData(); renderGroups();
+  }
+  showToast('Group delete ho gaya.');
+}
+
+function renderGroups() {
+  const el=document.getElementById('grps-list');
+  if(!myGroups.length){el.innerHTML='<div class="card" style="color:var(--muted);font-size:13px;text-align:center;padding:2rem;">Koi group nahi. Upar se banao!</div>';return;}
+  el.innerHTML=myGroups.map(g=>{
+    const members = g.members || {};
+    const memberList = useFirebase ? Object.keys(members).map(m=>`<span class="memb-chip">${m.replace(/_/g,'.')}</span>`).join('') : members.map(m=>`<span class="memb-chip">${m}</span>`).join('');
+    const tasks = g.tasks ? (typeof g.tasks === 'object' ? Object.values(g.tasks) : g.tasks) : [];
+    const isCreator = useFirebase ? g.createdBy===fbUid : g.createdBy===currentUser;
+    return `<div class="grp-card">
+      <div class="grp-name">👥 ${g.name}</div>
+      <div class="memb-row">${memberList}</div>
+      <div class="smrow">
+        <input type="text" id="minp-${g.fbId||g.id}" placeholder="Member email..." />
+        <button class="smbtn" onclick="addMember('${g.fbId||g.id}')">Add</button>
+        ${isCreator?`<button class="smbtn-red" onclick="deleteGroup('${g.fbId||g.id}')">Del</button>`:''}
+      </div>
+      <div class="grp-tlist">
+        <div style="font-size:11px;font-weight:700;color:#888;margin-bottom:8px;">Group Tasks</div>
+        <div class="smrow">
+          <input type="text" id="gtinp-${g.fbId||g.id}" placeholder="Task daalo..." />
+          <button class="smbtn" onclick="addGTask('${g.fbId||g.id}')">Add</button>
+        </div>
+        ${tasks.length?tasks.map(t=>`<div class="grp-ti"><div style="width:7px;height:7px;background:var(--accent);border-radius:50%;flex-shrink:0;"></div><span>${t.name}</span><span style="margin-left:auto;font-size:10px;color:var(--muted);">by ${t.by}</span></div>`).join(''):'<p style="font-size:12px;color:var(--muted);">Koi task nahi.</p>'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============ NOTIFICATIONS ============
+function addNotif(type,title,desc,icon) {
+  const n={id:'n'+Date.now(),type,title,desc,icon,time:new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}),ts:Date.now()};
+  if (useFirebase && fbUid) {
+    window.fbPush(window.fbRef(window.fbDb,'users/'+fbUid+'/notifs'),n);
+  } else {
+    myNotifs.unshift(n);
+    if(myNotifs.length>50) myNotifs.pop();
+    saveUserData(); renderNotifs();
+  }
+}
+function clearNotifs() {
+  if (useFirebase && fbUid) {
+    window.fbSet(window.fbRef(window.fbDb,'users/'+fbUid+'/notifs'),{});
+  } else {
+    myNotifs=[]; saveUserData(); renderNotifs();
+  }
+  showToast('Clear ho gaya!');
+}
+function renderNotifs() {
+  const el=document.getElementById('notif-list');
+  const nb=document.getElementById('nb-desk');
+  const cnt=myNotifs.length;
+  if(!cnt){el.innerHTML='<p style="color:var(--muted);font-size:13px;text-align:center;padding:2rem;">Koi notification nahi.</p>';if(nb)nb.style.display='none';return;}
+  if(nb){nb.style.display='inline';nb.textContent=Math.min(cnt,99);}
+  el.innerHTML=myNotifs.slice(0,30).map(n=>`<div class="notif-i"><div class="ni-icon ${n.type}">${n.icon||'🔔'}</div><div class="ni-body"><div class="ni-title">${n.title}</div><div class="ni-desc">${n.desc}</div></div><div class="ni-time">${n.time}</div></div>`).join('');
+}
+
+// ============ SETTINGS ============
+function pickSC(el,c) {
+  highlightSC(c);
+  userProfile.color=c;
+  document.getElementById('top-av').style.background=c;
+  document.getElementById('set-av').style.background=c;
+  if(useFirebase&&fbUid) window.fbUpdate(window.fbRef(window.fbDb,'users/'+fbUid+'/profile'),{color:c});
+  else { const u=lsGet('sp_users')||{}; if(u[currentUser]){u[currentUser].color=c;lsSet('sp_users',u);} }
+}
+function highlightSC(c) { document.querySelectorAll('#set-colors .c-dot').forEach(d=>d.classList.toggle('sel',d.dataset.c===c)); }
+function saveSettings() {
+  const n=document.getElementById('set-name').value.trim();
+  if(!n){showToast('Naam empty!');return;}
+  const qm=document.querySelector('input[name="qmode"]:checked')?.value||'daily';
+  userProfile.name=n; userProfile.quoteMode=qm;
+  if(useFirebase&&fbUid) { window.fbUpdate(window.fbRef(window.fbDb,'users/'+fbUid+'/profile'),{name:n,quoteMode:qm}); }
+  else { const u=lsGet('sp_users')||{}; if(u[currentUser]){u[currentUser].name=n;u[currentUser].quoteMode=qm;lsSet('sp_users',u);} }
+  const init=n.split(' ').map(w=>w[0]).join('').toUpperCase().slice(0,2);
+  document.getElementById('top-av').textContent=init;
+  document.getElementById('set-av').textContent=init;
+  showToast('Settings save! ✅');
+}
+
+// ============ NAVIGATION ============
+function goPanel(name, el) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sn-item,.bn-item').forEach(n=>n.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  // highlight correct nav item
+  document.querySelectorAll('.sn-item').forEach(n=>{ if(n.textContent.toLowerCase().includes(name.slice(0,4))) n.classList.add('active'); });
+  document.querySelectorAll('.bn-item').forEach(n=>{ if(n.dataset.panel===name) n.classList.add('active'); });
+  if(name==='dashboard') renderDash();
+  if(name==='tasks') renderTasks();
+  if(name==='schedule') renderWeek();
+  if(name==='groups') renderGroups();
+  if(name==='notifications') renderNotifs();
+  if(name==='data') setTimeout(renderData,50);
+}
+
+// ============ DATA ============
+function setDFilter(d,btn) {
+  dFilter=d;
+  document.querySelectorAll('.fbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderData();
+}
+
+function getFiltered() {
+  const all = Object.values(myTasks);
+  if(dFilter===0) return all;
+  const cut=new Date(); cut.setDate(cut.getDate()-dFilter);
+  const cs=cut.toISOString().slice(0,10);
+  return all.filter(t=>(t.createdAt||t.date||'')>=cs);
+}
+
+function calcStreak() {
+  const all=Object.values(myTasks);
+  let s=0; const d=new Date();
+  while(s<365) {
+    const ds=d.toISOString().slice(0,10);
+    const dt=all.filter(t=>(t.completedAt===ds||(t.date===ds&&t.done)));
+    if(dt.length>0){s++;d.setDate(d.getDate()-1);}else break;
+  }
+  return s;
+}
+
+function renderData() {
+  const filtered=getFiltered();
+  const all=Object.values(myTasks);
+  const today=new Date().toISOString().slice(0,10);
+  const tot=filtered.length,dn=filtered.filter(t=>t.done).length;
+  const rt=tot>0?Math.round((dn/tot)*100):0;
+  const lt=filtered.filter(t=>!t.done&&t.date&&t.date<today).length;
+  document.getElementById('dd-tot').textContent=tot;
+  document.getElementById('dd-dn').textContent=dn;
+  document.getElementById('dd-rt').textContent=rt+'%';
+  document.getElementById('dd-lt').textContent=lt;
+  const sk=calcStreak();
+  document.getElementById('streak-n').textContent=sk+'🔥';
+  document.getElementById('streak-msg').textContent=sk>3?'🏆 Wah bhai! Mast chal raha hai!':sk>0?'Achha hai, jaari rakho!':'Aaj se shuru karo!';
+
+  const cnt=dFilter===0?30:dFilter;
+  const daysList=[]; const d=new Date();
+  for(let i=cnt-1;i>=0;i--){const dd=new Date(d);dd.setDate(d.getDate()-i);daysList.push(dd.toISOString().slice(0,10));}
+  const labels=daysList.map(d=>{const dt=new Date(d);return(dt.getMonth()+1)+'/'+dt.getDate();});
+  const added=daysList.map(d=>all.filter(t=>(t.createdAt||t.date||'')===d).length);
+  const done=daysList.map(d=>all.filter(t=>t.completedAt===d||(t.date===d&&t.done)).length);
+  const rate=daysList.map((d,i)=>added[i]>0?Math.round((done[i]/added[i])*100):0);
+
+  if(barC) barC.destroy();
+  barC=new Chart(document.getElementById('barC'),{type:'bar',data:{labels,datasets:[
+    {label:'Added',data:added,backgroundColor:'rgba(79,110,247,0.5)',borderColor:'#4F6EF7',borderWidth:2,borderRadius:5},
+    {label:'Done',data:done,backgroundColor:'rgba(34,197,94,0.5)',borderColor:'#22c55e',borderWidth:2,borderRadius:5}
+  ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{stepSize:1,font:{size:9}}},x:{ticks:{font:{size:9},maxRotation:45}}}}});
+
+  if(lineC) lineC.destroy();
+  lineC=new Chart(document.getElementById('lineC'),{type:'line',data:{labels,datasets:[{label:'Completion %',data:rate,borderColor:'#a855f7',backgroundColor:'rgba(168,85,247,0.1)',borderWidth:2.5,fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#a855f7'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:10}}}},scales:{y:{beginAtZero:true,max:100,ticks:{font:{size:9},callback:v=>v+'%'}},x:{ticks:{font:{size:9},maxRotation:45}}}}});
+
+  const cats=['work','personal','health','study'];
+  const catL=['Work','Personal','Health','Study'];
+  const catCo=['#4F6EF7','#f97316','#22c55e','#a855f7'];
+  const catD=cats.map(c=>filtered.filter(t=>t.cat===c).length);
+  if(dnutC) dnutC.destroy();
+  dnutC=new Chart(document.getElementById('dnutC'),{type:'doughnut',data:{labels:catL,datasets:[{data:catD,backgroundColor:catCo,borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:9},padding:6}}},cutout:'65%'}});
+
+  const prioD=['high','medium','low'].map(p=>filtered.filter(t=>t.prio===p).length);
+  if(prioC) prioC.destroy();
+  prioC=new Chart(document.getElementById('prioC'),{type:'doughnut',data:{labels:['High','Medium','Low'],datasets:[{data:prioD,backgroundColor:['#ef4444','#f97316','#22c55e'],borderWidth:2,borderColor:'#fff'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:9},padding:6}}},cutout:'65%'}});
+
+  const cp=document.getElementById('cat-prog');
+  cp.innerHTML=cats.map((c,i)=>{
+    const t=filtered.filter(x=>x.cat===c).length;
+    const dn=filtered.filter(x=>x.cat===c&&x.done).length;
+    const pct=t>0?Math.round((dn/t)*100):0;
+    return `<div class="prog-item"><div class="prog-lbl"><span style="font-weight:700;color:${catCo[i]};">${catL[i]}</span><span style="color:var(--muted);font-size:12px;">${dn}/${t} • ${pct}%</span></div><div class="prog-wrap"><div class="prog-fill" style="width:${pct}%;background:${catCo[i]};"></div></div></div>`;
+  }).join('');
+
+  const tbody=document.getElementById('rec-tbody');
+  const sorted=[...filtered].sort((a,b)=>(b.createdAt||b.date||'').localeCompare(a.createdAt||a.date||''));
+  if(!sorted.length){tbody.innerHTML='<tr><td colspan="5" style="text-align:center;color:var(--muted);padding:1.5rem;">Koi data nahi.</td></tr>';return;}
+  const ce={work:'💼',personal:'🏠',health:'💪',study:'📚'};
+  tbody.innerHTML=sorted.slice(0,50).map(t=>{
+    const late=!t.done&&t.date&&t.date<today;
+    const sp=t.done?'<span class="spill spill-d">✓ Done</span>':late?'<span class="spill spill-l">⚠ Late</span>':'<span class="spill spill-p">⏳ Pending</span>';
+    return `<tr><td>${t.date||t.createdAt||'—'}</td><td style="font-weight:600;max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${t.name}</td><td>${ce[t.cat]||''} ${t.cat}</td><td style="text-transform:capitalize;font-size:11px;">${t.prio}</td><td>${sp}</td></tr>`;
+  }).join('');
+}
+
+function exportCSV() {
+  const all=Object.values(myTasks);
+  const today=new Date().toISOString().slice(0,10);
+  let csv='Date,Task,Category,Priority,Status\n';
+  all.forEach(t=>{
+    const late=!t.done&&t.date&&t.date<today;
+    csv+=`"${t.date||t.createdAt||''}","${t.name}","${t.cat}","${t.prio}","${t.done?'Done':late?'Late':'Pending'}"\n`;
+  });
+  const b=new Blob([csv],{type:'text/csv'});
+  const u=URL.createObjectURL(b);
+  const a=document.createElement('a');a.href=u;a.download='smartplan_'+today+'.csv';a.click();
+  URL.revokeObjectURL(u); showToast('CSV exported! ✅');
+}
+
+// ============ AI ============
+async function sendAI(){
+  const inp=document.getElementById('ai-inp');
+  const msg=inp.value.trim(); 
+  if(!msg) return;
+
+  const k=getApiKey();
+  if(!k){
+    document.getElementById('apik-box').style.display='block';
+    showToast('Pehle API Key daalo!');
+    return;
+  }
+
+  addAIMsg('user',msg); 
+  inp.value='';
+
+  const btn=document.getElementById('ai-snd'); 
+  btn.disabled=true;
+
+  const dots=document.getElementById('typd'); 
+  dots.classList.add('show');
+
+  document.getElementById('ai-msgs').scrollTop=99999;
+
+  const tArr=Object.values(myTasks);
+  const today=new Date().toISOString().slice(0,10);
+
+  const ctx=`User: ${userProfile.name}, Aaj: ${today}`;
+
+  aiHistory.push({role:'user',content:msg});
+
+  try {
+    const r = await fetch('/api/ai', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({
+        messages: aiHistory.slice(-12),
+        system: ctx
+      })
+    });
+
+    const data = await r.json();
+
+    addAIMsg('ai', data.content?.[0]?.text || "No response");
+
+  } catch (err) {
+    console.log(err);
+    addAIMsg('ai', "Error aaya 😓");
+  }
+
+  btn.disabled=false;
+  dots.classList.remove('show');
+}
+
+// ============ TOAST ============
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+</body>
+</html>

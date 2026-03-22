@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartPlan - AI Task Manager</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f0f4ff; }
+        
+        .container { max-width: 800px; margin: 0 auto; padding: 20px; }
+        
+        .header { text-align: center; margin-bottom: 30px; }
+        .header h1 { color: #4F6EF7; font-size: 32px; }
+        .header p { color: #666; }
+        
+        .form-section { background: white; padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: 600; }
+        .form-group input, .form-group textarea { width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        
+        button { background: #4F6EF7; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #3d5cc4; }
+        
+        .tabs { display: flex; gap: 10px; margin-bottom: 20px; }
+        .tab-btn { padding: 10px 20px; background: #e0e0e0; border: none; border-radius: 5px; cursor: pointer; }
+        .tab-btn.active { background: #4F6EF7; color: white; }
+        
+        .content { display: none; }
+        .content.active { display: block; }
+        
+        .task-list { background: white; padding: 20px; border-radius: 10px; }
+        .task-item { 
+            background: #f9f9f9; padding: 10px; margin-bottom: 10px; border-radius: 5px; 
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .task-item.done { opacity: 0.6; text-decoration: line-through; }
+        
+        .error { color: #ef4444; background: #fee2e2; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        .success { color: #22c55e; background: #dcfce7; padding: 10px; border-radius: 5px; margin-bottom: 10px; }
+        
+        .status { text-align: center; padding: 20px; background: white; border-radius: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚀 SmartPlan</h1>
+            <p>AI-Powered Task Management</p>
+        </div>
+
+        <!-- Login/Register Section -->
+        <div id="auth-section" class="form-section">
+            <h2>Login / Register</h2>
+            <div id="auth-message"></div>
+            
+            <div class="form-group">
+                <label>Name (for registration)</label>
+                <input type="text" id="name-input" placeholder="Your name">
+            </div>
+            
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="email-input" placeholder="your@email.com">
+            </div>
+            
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="password-input" placeholder="Min 6 characters">
+            </div>
+            
+            <button onclick="register()">📝 Register (New User)</button>
+            <button onclick="login()">🔑 Login</button>
+        </div>
+
+        <!-- Main App Section (Hidden until logged in) -->
+        <div id="app-section" style="display: none;">
+            <button onclick="logout()" style="background: #ef4444; margin-bottom: 20px;">Logout</button>
+            
+            <!-- Tabs -->
+            <div class="tabs">
+                <button class="tab-btn active" onclick="switchTab('tasks')">📝 Tasks</button>
+                <button class="tab-btn" onclick="switchTab('ai')">🤖 AI</button>
+                <button class="tab-btn" onclick="switchTab('stats')">📊 Stats</button>
+            </div>
+
+            <!-- Tasks Tab -->
+            <div id="tasks" class="content active">
+                <div class="form-section">
+                    <h3>Add New Task</h3>
+                    <div id="task-message"></div>
+                    
+                    <div class="form-group">
+                        <label>Task Name</label>
+                        <input type="text" id="task-name" placeholder="What to do?">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Date</label>
+                        <input type="date" id="task-date">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Time</label>
+                        <input type="time" id="task-time">
+                    </div>
+                    
+                    <button onclick="addTask()">+ Add Task</button>
+                </div>
+
+                <div class="task-list">
+                    <h3>Your Tasks</h3>
+                    <div id="task-list-container"></div>
+                </div>
+            </div>
+
+            <!-- AI Tab -->
+            <div id="ai" class="content">
+                <div class="form-section">
+                    <h3>Chat with AI</h3>
+                    <div id="ai-message"></div>
+                    
+                    <div class="form-group">
+                        <label>Ask Something</label>
+                        <textarea id="ai-input" placeholder="Ask AI..." rows="4"></textarea>
+                    </div>
+                    
+                    <button onclick="askAI()">🤖 Ask AI</button>
+                </div>
+
+                <div style="background: white; padding: 20px; border-radius: 10px;">
+                    <h4>AI Response:</h4>
+                    <div id="ai-response" style="margin-top: 10px; color: #555;"></div>
+                </div>
+            </div>
+
+            <!-- Stats Tab -->
+            <div id="stats" class="content">
+                <div style="background: white; padding: 20px; border-radius: 10px;">
+                    <h3>Your Statistics</h3>
+                    <div id="stats-container"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'http://localhost:5000/api';
+        let currentUser = null;
+
+        // Register
+        async function register() {
+            const name = document.getElementById('name-input').value;
+            const email = document.getElementById('email-input').value;
+            const password = document.getElementById('password-input').value;
+
+            if (!name || !email || !password) {
+                showMessage('auth-message', 'Please fill all fields', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${BASE_URL}/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, email, password, color: '#4F6EF7' })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    showMessage('auth-message', '✅ ' + data.message, 'success');
+                    setTimeout(() => login(), 1000);
+                } else {
+                    showMessage('auth-message', '❌ ' + data.message, 'error');
+                }
+            } catch (e) {
+                showMessage('auth-message', '❌ Error: ' + e.message, 'error');
+            }
+        }
+
+        // Login
+        async function login() {
+            const email = document.getElementById('email-input').value;
+            const password = document.getElementById('password-input').value;
+
+            if (!email || !password) {
+                showMessage('auth-message', 'Please fill all fields', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${BASE_URL}/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    currentUser = data.user;
+                    document.getElementById('auth-section').style.display = 'none';
+                    document.getElementById('app-section').style.display = 'block';
+                    loadTasks();
+                } else {
+                    showMessage('auth-message', '❌ ' + data.message, 'error');
+                }
+            } catch (e) {
+                showMessage('auth-message', '❌ Error: ' + e.message, 'error');
+            }
+        }
+
+        // Logout
+        function logout() {
+            currentUser = null;
+            document.getElementById('auth-section').style.display = 'block';
+            document.getElementById('app-section').style.display = 'none';
+            document.getElementById('email-input').value = '';
+            document.getElementById('password-input').value = '';
+            document.getElementById('name-input').value = '';
+        }
+
+        // Load Tasks
+        async function loadTasks() {
+            try {
+                const res = await fetch(`${BASE_URL}/tasks/${currentUser.email}`);
+                const data = await res.json();
+
+                let html = '';
+                for (const [id, task] of Object.entries(data.tasks)) {
+                    html += `
+                        <div class="task-item ${task.done ? 'done' : ''}">
+                            <div>
+                                <strong>${task.name}</strong><br>
+                                <small>${task.date} ${task.time}</small>
+                            </div>
+                            <div>
+                                <button onclick="toggleTask('${id}', ${!task.done})" style="padding: 5px 10px; font-size: 12px;">
+                                    ${task.done ? '↩️ Undo' : '✅ Done'}
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+                document.getElementById('task-list-container').innerHTML = html || '<p>No tasks yet!</p>';
+            } catch (e) {
+                console.error('Error loading tasks:', e);
+            }
+        }
+
+        // Add Task
+        async function addTask() {
+            const name = document.getElementById('task-name').value;
+            const date = document.getElementById('task-date').value;
+            const time = document.getElementById('task-time').value;
+
+            if (!name) {
+                showMessage('task-message', 'Please enter task name', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${BASE_URL}/tasks/${currentUser.email}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, date, time, cat: 'personal', prio: 'medium' })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    showMessage('task-message', '✅ Task added!', 'success');
+                    document.getElementById('task-name').value = '';
+                    document.getElementById('task-date').value = '';
+                    document.getElementById('task-time').value = '';
+                    loadTasks();
+                } else {
+                    showMessage('task-message', '❌ ' + data.message, 'error');
+                }
+            } catch (e) {
+                showMessage('task-message', '❌ Error: ' + e.message, 'error');
+            }
+        }
+
+        // Toggle Task
+        async function toggleTask(id, done) {
+            try {
+                await fetch(`${BASE_URL}/tasks/${currentUser.email}/${id}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ done })
+                });
+                loadTasks();
+            } catch (e) {
+                console.error('Error:', e);
+            }
+        }
+
+        // Ask AI
+        async function askAI() {
+            const message = document.getElementById('ai-input').value;
+
+            if (!message) {
+                showMessage('ai-message', 'Please ask something', 'error');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${BASE_URL}/ai`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('ai-response').innerHTML = data.content[0].text;
+                } else {
+                    document.getElementById('ai-response').innerHTML = '❌ Error: ' + data.message;
+                }
+            } catch (e) {
+                document.getElementById('ai-response').innerHTML = '❌ Error: ' + e.message;
+            }
+        }
+
+        // Switch Tab
+        function switchTab(tab) {
+            document.querySelectorAll('.content').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+            document.getElementById(tab).classList.add('active');
+            event.target.classList.add('active');
+        }
+
+        // Show Message
+        function showMessage(id, msg, type) {
+            const el = document.getElementById(id);
+            el.innerHTML = `<div class="${type}">${msg}</div>`;
+            setTimeout(() => { el.innerHTML = ''; }, 3000);
+        }
+    </script>
+</body>
+</html>
